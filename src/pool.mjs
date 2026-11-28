@@ -27,13 +27,24 @@ export function isRetryableOutput(text) {
   return RETRYABLE_PATTERNS.some((re) => re.test(text));
 }
 
-export function healthOf(account) {
+export function healthOf(account, { bucket = null } = {}) {
   const h = account.health;
   if (!h || !h.checkedAt) return { state: "unknown", remaining: null };
   if (h.failedUntil && Date.parse(h.failedUntil) > Date.now()) {
     return { state: "cooldown", remaining: null, until: h.failedUntil };
   }
   if (!h.ok) return { state: "dead", remaining: null, reason: h.reason };
+  // Ranking may ask about a different bucket than the one last probed, so read
+  // that bucket's stored quota instead of trusting the probe's overall verdict.
+  const asked = bucket && h.buckets && bucket !== h.bucket ? h.buckets[bucket] : null;
+  if (asked) {
+    const usable = Boolean(asked.unlimited || asked.remaining > 0 || asked.percent > 0);
+    return {
+      state: usable ? "healthy" : "exhausted",
+      remaining: asked.remaining ?? null,
+      reason: usable ? "ok" : `${bucket} quota exhausted`,
+    };
+  }
   return { state: h.healthy ? "healthy" : "exhausted", remaining: h.buckets?.[h.bucket]?.remaining ?? null, reason: h.reason };
 }
 
@@ -43,9 +54,9 @@ const RANK = { healthy: 0, unknown: 1, exhausted: 2, cooldown: 3, dead: 4 };
  * Orders accounts for failover: usable first, then unknown, then exhausted/dead.
  * Keeps the given account at the front when it is still usable.
  */
-export function orderAccounts(accounts, { currentId = null } = {}) {
+export function orderAccounts(accounts, { currentId = null, bucket = null } = {}) {
   const scored = accounts.map((account, index) => {
-    const health = healthOf(account);
+    const health = healthOf(account, { bucket });
     return { account, index, rank: RANK[health.state] ?? 1, remaining: Number(health.remaining ?? 0) };
   });
   scored.sort((a, b) => {
@@ -67,7 +78,7 @@ export function orderAccounts(accounts, { currentId = null } = {}) {
 export function nextAccount(accounts, currentId, opts = {}) {
   const ordered = orderAccounts(accounts, opts);
   const usable = ordered.filter((a) => {
-    const state = healthOf(a).state;
+    const state = healthOf(a, { bucket: opts.bucket }).state;
     return state === "healthy" || state === "unknown" || state === "exhausted";
   });
   if (!currentId) return usable[0] || null;

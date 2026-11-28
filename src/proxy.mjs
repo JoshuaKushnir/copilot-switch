@@ -83,11 +83,11 @@ export function createGateway({
 
   const server = http.createServer(async (req, res) => {
     if (req.url === "/health" || req.url === "/") {
-      const rows = orderAccounts(store.accounts(), { currentId: store.data.activeId }).map((a) => ({
+      const rows = orderAccounts(store.accounts(), { currentId: store.data.activeId, bucket }).map((a) => ({
         login: a.login,
         label: a.label,
-        state: healthOf(a).state,
-        remaining: healthOf(a).remaining,
+        state: healthOf(a, { bucket }).state,
+        remaining: healthOf(a, { bucket }).remaining,
       }));
       res.writeHead(200, { "content-type": "application/json" });
       res.end(JSON.stringify({ bucket, accounts: rows }, null, 2));
@@ -102,7 +102,7 @@ export function createGateway({
       return;
     }
 
-    const candidates = orderAccounts(store.accounts(), { currentId: store.data.activeId });
+    const candidates = orderAccounts(store.accounts(), { currentId: store.data.activeId, bucket });
     if (candidates.length === 0) {
       res.writeHead(503, { "content-type": "application/json" });
       res.end(JSON.stringify({ error: "no accounts stored" }));

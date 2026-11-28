@@ -77,3 +77,40 @@ test("cooldown hides a recently failed account", () => {
   };
   assert.equal(healthOf(account("x", cooled)).state, "cooldown");
 });
+
+test("ranking on one bucket prefers an account that still has that bucket", () => {
+  const checked = new Date().toISOString();
+  // probed on chat: out of chat, but 2000 completions remain
+  const a = account("main", {
+    ok: true,
+    healthy: false,
+    bucket: "chat",
+    reason: "chat quota exhausted",
+    checkedAt: checked,
+    buckets: {
+      chat: { remaining: -1, entitlement: 200, percent: 0, unlimited: false },
+      completions: { remaining: 2000, entitlement: 2000, percent: 100, unlimited: false },
+    },
+  });
+  // an account with no entitlements at all (no quota snapshots returned)
+  const b = account("empty", {
+    ok: true,
+    healthy: false,
+    bucket: "chat",
+    reason: "chat quota exhausted",
+    checkedAt: checked,
+    buckets: { chat: null, completions: null, premium_interactions: null },
+  });
+
+  assert.equal(healthOf(a, { bucket: "completions" }).state, "healthy");
+  assert.equal(healthOf(b, { bucket: "completions" }).state, "exhausted");
+  assert.equal(healthOf(a, { bucket: "chat" }).state, "exhausted");
+
+  assert.deepEqual(orderAccounts([b, a], { bucket: "completions" }).map((x) => x.login), ["main", "empty"]);
+  // when both are exhausted on the asked bucket, order is not meaningful; only
+  // that neither is reported healthy matters.
+  assert.deepEqual(
+    orderAccounts([a, b], { bucket: "chat" }).map((x) => healthOf(x, { bucket: "chat" }).state),
+    ["exhausted", "exhausted"],
+  );
+});

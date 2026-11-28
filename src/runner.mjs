@@ -55,7 +55,7 @@ export async function runWithFailover({
   const accounts = store.accounts();
   if (accounts.length === 0) throw new Error("no accounts stored; add one with: copilot-switch add --from-gh <login>");
 
-  const ordered = orderAccounts(accounts, { currentId: store.data.activeId });
+  const ordered = orderAccounts(accounts, { currentId: store.data.activeId, bucket });
   const attempts = Math.max(1, Math.min(maxAttempts || ordered.length, ordered.length));
   let last = null;
   let tried = 0;
