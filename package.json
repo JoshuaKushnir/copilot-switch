@@ -1,0 +1,17 @@
+{
+  "name": "copilot-switch",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Multi-account GitHub Copilot switcher with automatic quota/auth failover.",
+  "type": "module",
+  "bin": {
+    "copilot-switch": "bin/copilot-switch.cmd"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test test/",
+    "start": "node src/cli.mjs"
+  }
+}

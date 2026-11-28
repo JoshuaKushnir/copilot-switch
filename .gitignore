@@ -1,0 +1,6 @@
+node_modules/
+*.log
+accounts.json
+.env
+.env.*
+coverage/
